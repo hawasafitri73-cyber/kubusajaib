@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menjelajahi Sudut dengan Kubus 3D - Fase E SMA</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Inter & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #f8fafc 50%, #dbeafe 100%);
+            overflow-x: hidden;
+        }
+
+        /* 16:9 Aspect Ratio Container Control */
+        .ratio-container {
+            aspect-ratio: 16 / 9;
+            max-height: 90vh;
+            width: 100%;
+        }
+
+        /* Glassmorphism premium card */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.45);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+        }
+
+        /* Glowing Effects */
+        .glow-text {
+            text-shadow: 0 4px 20px rgba(59, 130, 246, 0.25);
+        }
+
+        /* 3D Tactile Button styling */
+        .btn-3d {
+            position: relative;
+            transition: all 0.2s ease;
+            transform-style: preserve-3d;
+            perspective: 500px;
+        }
+
+        .btn-3d-front {
+            transform: translateZ(12px);
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        .btn-3d:hover .btn-3d-front {
+            transform: translateZ(16px);
+        }
+
+        .btn-3d:active .btn-3d-front {
+            transform: translateZ(4px);
+        }
+
+        /* Floating Animation */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(1deg); }
+        }
+
+        .floating-element {
+            animation: float 6s ease-in-out infinite;
+        }
+
+        /* Label 3D coordinates overlay style */
+        .vertex-label {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            font-weight: 800;
+            color: #1e3a8a;
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid #3b82f6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+            z-index: 10;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(241, 245, 249, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4 md:p-8">
+
+    <!-- Ambient glowing shapes behind mockup -->
+    <div class="absolute top-10 left-10 w-72 h-72 bg-blue-300 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-pulse"></div>
+    <div class="absolute bottom-10 right-10 w-96 h-96 bg-indigo-300 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse" style="animation-delay: 2s;"></div>
+
+    <div id="main-frame" class="ratio-container max-w-6xl glass-panel rounded-3xl overflow-hidden relative flex flex-col justify-between p-6 md:p-8 border border-white">
+        
+        <!-- Header bar -->
+        <div class="w-full flex justify-between items-center z-20">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 text-white p-2 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30">
+                    <i class="fa-solid fa-cube text-xl animate-spin" style="animation-duration: 10s;"></i>
+                </div>
+                <div>
+                    <span class="text-xs font-bold text-blue-600 uppercase tracking-widest block">RUANG GEOMETRI</span>
+                    <span class="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Kurikulum Merdeka</span>
+                </div>
+            </div>
+
+            <!-- Controller bar (Sound, Info, Reset) -->
+            <div class="flex items-center space-x-2">
+                <button id="btn-sound" onclick="toggleSound()" class="w-10 h-10 rounded-xl bg-white/70 hover:bg-white text-slate-700 hover:text-blue-600 transition flex items-center justify-center shadow-sm border border-slate-100" title="Aktifkan Suara">
+                    <i class="fa-solid fa-volume-high" id="sound-icon"></i>
+                </button>
+                <button onclick="toggleInfo()" class="w-10 h-10 rounded-xl bg-white/70 hover:bg-white text-slate-700 hover:text-blue-600 transition flex items-center justify-center shadow-sm border border-slate-100" title="Petunjuk Penggunaan">
+                    <i class="fa-solid fa-circle-info"></i>
+                </button>
+                <button onclick="resetScene()" class="px-3 h-10 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 transition flex items-center justify-center space-x-2 shadow-sm border border-blue-100 font-semibold text-xs" title="Kembali ke Beranda">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span class="hidden sm:inline">Beranda</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="flex-grow flex items-center justify-between relative my-4 overflow-hidden">
+            
+            <!-- SCENE 1: FRONT PAGE (Default Layout) -->
+            <div id="scene-home" class="w-full h-full flex flex-col md:flex-row items-center justify-between transition-all duration-500">
+                <!-- Left Title Section -->
+                <div class="w-full md:w-1/2 flex flex-col justify-center text-left space-y-4 md:pr-6 z-10">
+                    <div class="inline-flex items-center space-x-2 px-3 py-1 bg-blue-100/80 border border-blue-200 text-blue-800 rounded-full text-xs font-bold w-fit tracking-wide shadow-sm">
+                        <span class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>
+                        <span>MATEMATIKA FASE E - KELAS X</span>
+                    </div>
+                    
+                    <div>
+                        <h1 class="text-2xl md:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight glow-text uppercase">
+                            MENJELAJAHI SUDUT<br>
+                            <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">DENGAN KUBUS 3D</span>
+                        </h1>
+                        <p class="text-xs md:text-sm text-slate-600 mt-2 font-medium">
+                            Media Pembelajaran Interaktif untuk mendalami konsep sudut, proyeksi dimensi tiga, dan visualisasi spasial secara nyata.
+                        </p>
+                    </div>
+
+                    <!-- Interactive Quick Stats / Features -->
+                    <div class="grid grid-cols-3 gap-2 py-2">
+                        <div class="bg-white/60 rounded-xl p-2 border border-slate-100 shadow-sm flex flex-col items-center text-center">
+                            <span class="text-blue-600 font-bold text-sm md:text-base"><i class="fa-solid fa-rotate"></i></span>
+                            <span class="text-[10px] text-slate-500 font-bold uppercase mt-1">Interaktif</span>
+                        </div>
+                        <div class="bg-white/60 rounded-xl p-2 border border-slate-100 shadow-sm flex flex-col items-center text-center">
+                            <span class="text-indigo-600 font-bold text-sm md:text-base"><i class="fa-solid fa-expand"></i></span>
+                            <span class="text-[10px] text-slate-500 font-bold uppercase mt-1">Dimensi 3</span>
+                        </div>
+                        <div class="bg-white/60 rounded-xl p-2 border border-slate-100 shadow-sm flex flex-col items-center text-center">
+                            <span class="text-teal-600 font-bold text-sm md:text-base"><i class="fa-solid fa-compass-drafting"></i></span>
+                            <span class="text-[10px] text-slate-500 font-bold uppercase mt-1">Lengkap</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Centerpiece: 3D Rotating Cube Canvas -->
+                <div class="w-full md:w-1/2 h-full flex items-center justify-center relative min-h-[220px]">
+                    <!-- Interactive instructions overlay -->
+                    <div class="absolute top-2 right-2 bg-slate-950/70 backdrop-blur text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold flex items-center space-x-1 shadow-md pointer-events-none z-10">
+                        <i class="fa-solid fa-hand-pointer animate-bounce text-blue-400"></i>
+                        <span>Putar & Geser Kubus</span>
+                    </div>
+
+                    <!-- Canvas Box container -->
+                    <div id="canvas-container" class="w-full h-full min-h-[240px] flex items-center justify-center relative cursor-grab active:cursor-grabbing">
+                        <!-- Three.js Canvas mounts here automatically -->
+                        <!-- Vertex Labels Overlaid dynamically via JS -->
+                        <div id="labels-overlay" class="absolute inset-0 pointer-events-none"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="scene-mengenal" class="hidden w-full h-full flex flex-col md:flex-row items-stretch justify-between transition-all duration-500">
+                <!-- Left Control Panel for Scene 2 -->
+                <div class="w-full md:w-5/12 bg-white/75 backdrop-blur-md rounded-2xl p-4 border border-slate-100 flex flex-col justify-between shadow-lg">
+                    <div>
+                        <div class="flex items-center space-x-2 mb-3">
+                            <span class="p-1.5 bg-blue-600 text-white text-xs rounded-lg"><i class="fa-solid fa-chart-pie"></i></span>
+                            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Kalkulator Sudut Ruang</h2>
+                        </div>
+                        <p class="text-xs text-slate-600 mb-4">Pilih jenis sudut di bawah untuk memproyeksikan komponen geometri pada kubus interaktif.</p>
+
+                        <!-- Menu Options -->
+                        <div class="space-y-2">
+                            <button onclick="highlightAngle('sudut_rusuk')" class="angle-menu-btn w-full p-2.5 rounded-xl border border-blue-100 bg-blue-50/50 hover:bg-blue-50 text-left text-xs font-semibold text-slate-700 hover:text-blue-700 transition flex items-center justify-between">
+                                <span class="flex items-center space-x-2">
+                                    <span class="w-5 h-5 rounded-md bg-blue-200/50 flex items-center justify-center text-[10px] text-blue-700 font-bold">1</span>
+                                    <span>Sudut Antara 2 Rusuk Tegak</span>
+                                </span>
+                                <span class="text-blue-600 font-bold">90°</span>
+                            </button>
+                            <button onclick="highlightAngle('sudut_diag_bidang')" class="angle-menu-btn w-full p-2.5 rounded-xl border border-slate-100 hover:bg-blue-50/30 text-left text-xs font-semibold text-slate-700 hover:text-blue-700 transition flex items-center justify-between">
+                                <span class="flex items-center space-x-2">
+                                    <span class="w-5 h-5 rounded-md bg-slate-200/50 flex items-center justify-center text-[10px] text-slate-700 font-bold">2</span>
+                                    <span>Sudut Diagonal Bidang & Rusuk</span>
+                                </span>
+                                <span class="text-slate-500 font-bold">45°</span>
+                            </button>
+                            <button onclick="highlightAngle('sudut_diag_ruang')" class="angle-menu-btn w-full p-2.5 rounded-xl border border-slate-100 hover:bg-blue-50/30 text-left text-xs font-semibold text-slate-700 hover:text-blue-700 transition flex items-center justify-between">
+                                <span class="flex items-center space-x-2">
+                                    <span class="w-5 h-5 rounded-md bg-slate-200/50 flex items-center justify-center text-[10px] text-slate-700 font-bold">3</span>
+                                    <span>Sudut Diagonal Ruang & Alas</span>
+                                </span>
+                                <span class="text-indigo-600 font-bold">~35.26°</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Formula Info Card -->
+                    <div id="angle-explanation" class="mt-4 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-xl text-[11px] text-slate-700">
+                        <div class="font-bold text-blue-800 flex items-center space-x-1 mb-1">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                            <span>Konsep Matematika</span>
+                        </div>
+                        <p id="explanation-text">Klik salah satu jenis sudut di atas untuk melihat detail teori, sketsa, dan rumusan trigonometri.</p>
+                    </div>
+                </div>
+
+                <!-- Right Viewport -->
+                <div class="w-full md:w-7/12 h-full min-h-[220px] relative flex items-center justify-center">
+                    <div id="canvas-container-mengenal" class="w-full h-full flex items-center justify-center relative cursor-grab">
+                        <!-- Canvas will auto clone and attach here during navigation -->
+                    </div>
+                </div>
+            </div>
+
+            <div id="scene-jaring" class="hidden w-full h-full flex flex-col md:flex-row items-stretch justify-between transition-all duration-500">
+                <!-- Assemblr Embed Wrapper -->
+                <div class="w-full h-full bg-slate-900 rounded-2xl overflow-hidden relative border border-slate-800 shadow-2xl flex flex-col">
+                    <!-- Embed Top Bar -->
+                    <div class="w-full bg-slate-850 px-4 py-2 flex justify-between items-center border-b border-slate-800 text-white">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-yellow-500"></span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-green-500"></span>
+                            <span class="text-[11px] text-slate-400 font-semibold ml-2">Sandbox Assemblr Geometri</span>
+                        </div>
+                        <span class="text-[10px] text-blue-400 font-bold uppercase tracking-wider"><i class="fa-solid fa-cubes-force mr-1"></i>3D World</span>
+                    </div>
+                    <!-- Frame Embed (Viewer 16:9) -->
+                    <div class="flex-grow w-full h-full bg-slate-950 relative">
+                        <iframe src="https://viewer.assemblrworld.com/Embed/-6XdldqhX7qfj86743CH" 
+                                class="w-full h-full absolute inset-0" 
+                                allow="camera; microphone; gyroscope; accelerometer; magnetometer; xr-spatial-tracking; fullscreen" 
+                                allowFullScreen>
+                        </iframe>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="w-full flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 z-20 pt-2 border-t border-slate-200/50">
+            <!-- Left 3D Button -->
+            <button id="nav-btn-mengenal" onclick="switchScene('mengenal')" class="btn-3d w-full sm:w-72 h-14 bg-blue-800 rounded-2xl shadow-[0_8px_0_#1e40af,0_15px_20px_rgba(59,130,246,0.3)] hover:shadow-[0_6px_0_#1e40af,0_10px_15px_rgba(59,130,246,0.4)] transition-all duration-200 active:translate-y-[4px] active:shadow-[0_2px_0_#1e40af,0_5px_10px_rgba(59,130,246,0.4)]">
+                <div class="btn-3d-front absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center px-4 border border-blue-400/40 text-white">
+                    <span class="mr-3 bg-white/20 p-1.5 rounded-lg text-xs"><i class="fa-solid fa-compass-drafting text-blue-100"></i></span>
+                    <div class="text-left">
+                        <span class="text-[9px] font-bold text-blue-200 block uppercase tracking-wider">SCENE 2</span>
+                        <span class="text-xs font-black uppercase tracking-wide">MENGENAL SUDUT</span>
+                    </div>
+                </div>
+            </button>
+
+            <!-- Right 3D Button -->
+            <button id="nav-btn-jaring" onclick="switchScene('jaring')" class="btn-3d w-full sm:w-72 h-14 bg-teal-850 rounded-2xl shadow-[0_8px_0_#0f766e,0_15px_20px_rgba(13,148,136,0.3)] hover:shadow-[0_6px_0_#0f766e,0_10px_15px_rgba(13,148,136,0.4)] transition-all duration-200 active:translate-y-[4px] active:shadow-[0_2px_0_#0f766e,0_5px_10px_rgba(13,148,136,0.4)]">
+                <div class="btn-3d-front absolute inset-0 bg-gradient-to-r from-teal-600 to-cyan-600 rounded-2xl flex items-center justify-center px-4 border border-teal-400/40 text-white">
+                    <span class="mr-3 bg-white/20 p-1.5 rounded-lg text-xs"><i class="fa-solid fa-shapes text-teal-100"></i></span>
+                    <div class="text-left">
+                        <span class="text-[9px] font-bold text-teal-200 block uppercase tracking-wider">SCENE 3</span>
+                        <span class="text-xs font-black uppercase tracking-wide">JARING-JARING SUDUT</span>
+                    </div>
+                </div>
+            </button>
+        </div>
+
+    </div>
+
+    <div id="info-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl p-6 max-w-md w-full border border-slate-100 shadow-2xl relative">
+            <button onclick="toggleInfo()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition text-lg"><i class="fa-solid fa-circle-xmark"></i></button>
+            <div class="flex items-center space-x-3 mb-4">
+                <div class="bg-blue-100 text-blue-600 p-2 rounded-xl text-lg"><i class="fa-solid fa-circle-info"></i></div>
+                <h3 class="text-lg font-bold text-slate-800">Petunjuk Pembelajaran</h3>
+            </div>
+            <div class="space-y-3 text-xs text-slate-600 leading-relaxed">
+                <p>Selamat datang di platform Geometri SMA Fase E! Cara menggunakan modul interaktif:</p>
+                <div class="flex items-start space-x-2">
+                    <span class="font-bold text-blue-600">1.</span>
+                    <p><strong>Putar Objek:</strong> Klik & seret pada kubus 3D di tengah layar untuk memutarnya ke berbagai sudut pandang.</p>
+                </div>
+                <div class="flex items-start space-x-2">
+                    <span class="font-bold text-blue-600">2.</span>
+                    <p><strong>Mengenal Sudut (Scene 2):</strong> Temukan berbagai tipe relasi sudut dalam ruang dimensi tiga lengkap dengan perhitungan.</p>
+                </div>
+                <div class="flex items-start space-x-2">
+                    <span class="font-bold text-blue-600">3.</span>
+                    <p><strong>Jaring-Jaring (Scene 3):</strong> Eksplorasi model 3D lengkap melalui assembler studio secara terperinci.</p>
+                </div>
+            </div>
+            <button onclick="toggleInfo()" class="w-full mt-6 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition">Mulai Belajar</button>
+        </div>
+    </div>
+
+    <!-- Notification system instead of alert() -->
+    <div id="toast" class="fixed top-6 right-6 z-50 transform translate-y-12 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl flex items-center space-x-2 text-xs font-semibold pointer-events-none">
+        <i class="fa-solid fa-circle-info text-blue-400"></i>
+        <span id="toast-text">Membuka media interaktif...</span>
+    </div>
+
+    <script>
+        // Global variables for ThreeJS
+        let scene, camera, renderer;
+        let cubeGroup;
+        let currentSceneId = 'home';
+        let isRotating = true;
+        let targetRotationX = 0.5;
+        let targetRotationY = 0.5;
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        
+        // Sound configuration (Synthesizer Web Audio API)
+        let audioCtx = null;
+        let soundEnabled = false;
+
+        function showToast(text) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-text').innerText = text;
+            toast.classList.remove('opacity-0', 'translate-y-12');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-12');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 3000);
+        }
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSynthTone(freq, type = 'sine', duration = 0.15) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                console.warn("Audio Context error:", e);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            if (soundEnabled) {
+                icon.className = 'fa-solid fa-volume-high text-blue-600 animate-bounce';
+                showToast("Suara Interaktif Aktif");
+                playSynthTone(523.25, 'triangle', 0.2); // C5
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark text-slate-400';
+                showToast("Suara Interaktif Dinonaktifkan");
+            }
+        }
+
+        function toggleInfo() {
+            playSynthTone(349.23, 'sine', 0.1); // F4
+            const modal = document.getElementById('info-modal');
+            modal.classList.toggle('hidden');
+        }
+
+        window.onload = function() {
+            initThreeJS();
+            animate();
+            showToast("Selamat Datang di Media Geometri 3D!");
+        }
+
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            // Scene and Setup
+            scene = new THREE.Scene();
+            
+            camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+            camera.position.z = 6;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // Group to control entire visual hierarchy
+            cubeGroup = new THREE.Group();
+            scene.add(cubeGroup);
+
+            // Cube construction & materials
+            const geometry = new THREE.BoxGeometry(2, 2, 2);
+            
+            // Materials setup
+            const materialNormal = new THREE.MeshBasicMaterial({
+                color: 0x3b82f6,
+                transparent: true,
+                opacity: 0.15,
+                wireframe: false,
+                side: THREE.DoubleSide
+            });
+
+            const mainCubeMesh = new THREE.Mesh(geometry, materialNormal);
+            cubeGroup.add(mainCubeMesh);
+
+            // Glow outlines
+            const edgesGeo = new THREE.EdgesGeometry(geometry);
+            const lineMat = new THREE.LineBasicMaterial({ color: 0x1e40af, linewidth: 2.5 });
+            const line = new THREE.LineSegments(edgesGeo, lineMat);
+            cubeGroup.add(line);
+
+            // Build glowing spheres for each vertex (A-H)
+            const vertexGeo = new THREE.SphereGeometry(0.1, 16, 16);
+            const vertexMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
+            
+            // Defining cube geometry corners
+            const vertices = [
+                { name: 'A', pos: [-1, -1,  1] },
+                { name: 'B', pos: [ 1, -1,  1] },
+                { name: 'C', pos: [ 1, -1, -1] },
+                { name: 'D', pos: [-1, -1, -1] },
+                { name: 'E', pos: [-1,  1,  1] },
+                { name: 'F', pos: [ 1,  1,  1] },
+                { name: 'G', pos: [ 1,  1, -1] },
+                { name: 'H', pos: [-1,  1, -1] }
+            ];
+
+            window.cubeVertices = vertices;
+            window.vertexMeshes = [];
+
+            vertices.forEach((v) => {
+                const mesh = new THREE.Mesh(vertexGeo, vertexMat.clone());
+                mesh.position.set(v.pos[0], v.pos[1], v.pos[2]);
+                cubeGroup.add(mesh);
+                window.vertexMeshes.push({ name: v.name, mesh: mesh });
+            });
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+            scene.add(ambientLight);
+
+            // Custom Dragging and Rotating Interaction
+            setupInteraction(container);
+
+            // Auto resize handler
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function setupInteraction(targetElement) {
+            const handleStart = (clientX, clientY) => {
+                isDragging = true;
+                isRotating = false;
+                previousMousePosition = { x: clientX, y: clientY };
+            };
+
+            const handleMove = (clientX, clientY) => {
+                if (!isDragging) return;
+                const deltaMove = {
+                    x: clientX - previousMousePosition.x,
+                    y: clientY - previousMousePosition.y
+                };
+
+                cubeGroup.rotation.y += deltaMove.x * 0.007;
+                cubeGroup.rotation.x += deltaMove.y * 0.007;
+
+                previousMousePosition = { x: clientX, y: clientY };
+            };
+
+            const handleEnd = () => {
+                isDragging = false;
+            };
+
+            // Touch events for tablets and mobile devices
+            targetElement.addEventListener('mousedown', (e) => handleStart(e.clientX, e.clientY));
+            targetElement.addEventListener('mousemove', (e) => handleMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', handleEnd);
+
+            targetElement.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) handleStart(e.touches[0].clientX, e.touches[0].clientY);
+            });
+            targetElement.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1) handleMove(e.touches[0].clientX, e.touches[0].clientY);
+            });
+            window.addEventListener('touchend', handleEnd);
+        }
+
+        // Update vertex HTML positions overlays
+        function updateVertexLabels() {
+            const container = document.getElementById('canvas-container');
+            const overlay = document.getElementById('labels-overlay');
+            if (!overlay || currentSceneId !== 'home') return;
+
+            overlay.innerHTML = '';
+            
+            const tempV = new THREE.Vector3();
+            const widthHalf = container.clientWidth / 2;
+            const heightHalf = container.clientHeight / 2;
+
+            window.vertexMeshes.forEach(v => {
+                v.mesh.getWorldPosition(tempV);
+                tempV.project(camera);
+
+                // Check if vertex is facing screen/camera properly
+                if (tempV.z <= 1) {
+                    const x = (tempV.x * widthHalf) + widthHalf;
+                    const y = -(tempV.y * heightHalf) + heightHalf;
+
+                    const labelDiv = document.createElement('div');
+                    labelDiv.className = 'vertex-label';
+                    labelDiv.style.left = `${x}px`;
+                    labelDiv.style.top = `${y}px`;
+                    labelDiv.innerText = v.name;
+                    overlay.appendChild(labelDiv);
+                }
+            });
+        }
+
+        function onWindowResize() {
+            const container = currentSceneId === 'mengenal' ? 
+                document.getElementById('canvas-container-mengenal') : 
+                document.getElementById('canvas-container');
+
+            if (!container || !renderer) return;
+
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Auto passive rotation if not dragged
+            if (isRotating && !isDragging) {
+                cubeGroup.rotation.y += 0.006;
+                cubeGroup.rotation.x = Math.sin(cubeGroup.rotation.y * 0.5) * 0.2 + 0.3;
+            }
+
+            renderer.render(scene, camera);
+            updateVertexLabels();
+        }
+
+        function switchScene(sceneId) {
+            playSynthTone(440, 'triangle', 0.15); // Sound feedback
+            currentSceneId = sceneId;
+
+            // DOM elements
+            const home = document.getElementById('scene-home');
+            const mengenal = document.getElementById('scene-mengenal');
+            const jaring = document.getElementById('scene-jaring');
+            
+            const btnMengenal = document.getElementById('nav-btn-mengenal');
+            const btnJaring = document.getElementById('nav-btn-jaring');
+
+            // Hide all scenes
+            home.classList.add('hidden');
+            mengenal.classList.add('hidden');
+            jaring.classList.add('hidden');
+
+            // Reset navigation states
+            btnMengenal.classList.remove('opacity-50', 'scale-95');
+            btnJaring.classList.remove('opacity-50', 'scale-95');
+
+            if (sceneId === 'mengenal') {
+                mengenal.classList.remove('hidden');
+                btnJaring.classList.add('opacity-50', 'scale-95');
+                
+                // Relocate ThreeJS Canvas container
+                const canvasBox = document.getElementById('canvas-container-mengenal');
+                canvasBox.appendChild(renderer.domElement);
+                isRotating = false;
+                onWindowResize();
+                highlightAngle('sudut_rusuk'); // Auto select first menu
+                showToast("Membuka Scene 2: Mempelajari Konsep Sudut");
+            } else if (sceneId === 'jaring') {
+                jaring.classList.remove('hidden');
+                btnMengenal.classList.add('opacity-50', 'scale-95');
+                showToast("Membuka Scene 3: Assemblr Geometri");
+            }
+        }
+
+        function resetScene() {
+            playSynthTone(587.33, 'sine', 0.1); // D5
+            currentSceneId = 'home';
+            isRotating = true;
+
+            document.getElementById('scene-home').classList.remove('hidden');
+            document.getElementById('scene-mengenal').classList.add('hidden');
+            document.getElementById('scene-jaring').classList.add('hidden');
+
+            document.getElementById('nav-btn-mengenal').classList.remove('opacity-50', 'scale-95');
+            document.getElementById('nav-btn-jaring').classList.remove('opacity-50', 'scale-95');
+
+            // Reset visual enhancements
+            clearHighlights();
+            cubeGroup.rotation.set(0.5, 0.5, 0);
+
+            // Return canvas to original container
+            const canvasBox = document.getElementById('canvas-container');
+            canvasBox.appendChild(renderer.domElement);
+            onWindowResize();
+        }
+
+        let activeLines = [];
+        let angleSector = null;
+
+        function clearHighlights() {
+            activeLines.forEach(line => cubeGroup.remove(line));
+            activeLines = [];
+            if (angleSector) {
+                cubeGroup.remove(angleSector);
+                angleSector = null;
+            }
+            window.vertexMeshes.forEach(v => {
+                v.mesh.material.color.setHex(0x3b82f6);
+            });
+        }
+
+        function highlightAngle(angleType) {
+            clearHighlights();
+            playSynthTone(659.25, 'sine', 0.08); // E5
+
+            // Highlight angle buttons styling
+            document.querySelectorAll('.angle-menu-btn').forEach(btn => {
+                btn.className = "angle-menu-btn w-full p-2.5 rounded-xl border border-slate-100 hover:bg-blue-50/30 text-left text-xs font-semibold text-slate-700 hover:text-blue-700 transition flex items-center justify-between";
+            });
+
+            const explanationTitle = document.querySelector('#angle-explanation font-bold') || document.getElementById('explanation-text');
+            const explanationBox = document.getElementById('explanation-text');
+
+            if (angleType === 'sudut_rusuk') {
+                // Event selection highlights
+                const btns = document.querySelectorAll('.angle-menu-btn');
+                btns[0].className = "angle-menu-btn w-full p-2.5 rounded-xl border border-blue-100 bg-blue-50/50 hover:bg-blue-50 text-left text-xs font-semibold text-blue-700 transition flex items-center justify-between";
+
+                // Visualizing angle AB & AD (Right angle - 90 degrees)
+                const material = new THREE.LineBasicMaterial({ color: 0xef4444, linewidth: 5 });
+                
+                // Line AB
+                const pointsAB = [new THREE.Vector3(-1, -1, 1), new THREE.Vector3(1, -1, 1)];
+                const geoAB = new THREE.BufferGeometry().setFromPoints(pointsAB);
+                const lineAB = new THREE.Line(geoAB, material);
+                
+                // Line BC
+                const pointsBC = [new THREE.Vector3(1, -1, 1), new THREE.Vector3(1, -1, -1)];
+                const geoBC = new THREE.BufferGeometry().setFromPoints(pointsBC);
+                const lineBC = new THREE.Line(geoBC, material);
+
+                cubeGroup.add(lineAB);
+                cubeGroup.add(lineBC);
+                activeLines.push(lineAB, lineBC);
+
+                // Brighten the vertices A, B, C
+                const vA = window.vertexMeshes.find(v => v.name === 'A');
+                const vB = window.vertexMeshes.find(v => v.name === 'B');
+                const vC = window.vertexMeshes.find(v => v.name === 'C');
+                if (vA) vA.mesh.material.color.setHex(0xef4444);
+                if (vB) vB.mesh.material.color.setHex(0xef4444);
+                if (vC) vC.mesh.material.color.setHex(0xef4444);
+
+                // Theory explanation
+                explanationBox.innerHTML = `<strong>Sudut antara dua rusuk tegak lurus (misalnya AB dan BC):</strong><br>
+                Sudut yang terbentuk adalah sudut siku-siku ($\angle ABC = 90^\circ$). Rusuk-rusuk ini saling tegak lurus karena merupakan sisi dari persegi alas ABCD.`;
+            
+            } else if (angleType === 'sudut_diag_bidang') {
+                const btns = document.querySelectorAll('.angle-menu-btn');
+                btns[1].className = "angle-menu-btn w-full p-2.5 rounded-xl border border-blue-100 bg-blue-50/50 hover:bg-blue-50 text-left text-xs font-semibold text-blue-700 transition flex items-center justify-between";
+
+                // Visualizing Angle between BG (Diagonal Bidang) and BC (Rusuk)
+                const materialLine = new THREE.LineBasicMaterial({ color: 0x10b981, linewidth: 5 });
+                
+                // Diagonal BG
+                const pointsBG = [new THREE.Vector3(1, -1, 1), new THREE.Vector3(1, 1, -1)];
+                const geoBG = new THREE.BufferGeometry().setFromPoints(pointsBG);
+                const lineBG = new THREE.Line(geoBG, materialLine);
+
+                // Rusuk BC
+                const pointsBC = [new THREE.Vector3(1, -1, 1), new THREE.Vector3(1, -1, -1)];
+                const geoBC = new THREE.BufferGeometry().setFromPoints(pointsBC);
+                const lineBC = new THREE.Line(geoBC, materialLine);
+
+                cubeGroup.add(lineBG);
+                cubeGroup.add(lineBC);
+                activeLines.push(lineBG, lineBC);
+
+                // Highlight Vertex B, C, G
+                const vB = window.vertexMeshes.find(v => v.name === 'B');
+                const vC = window.vertexMeshes.find(v => v.name === 'C');
+                const vG = window.vertexMeshes.find(v => v.name === 'G');
+                if (vB) vB.mesh.material.color.setHex(0x10b981);
+                if (vC) vC.mesh.material.color.setHex(0x10b981);
+                if (vG) vG.mesh.material.color.setHex(0x10b981);
+
+                explanationBox.innerHTML = `<strong>Sudut Diagonal Bidang & Rusuk ($\angle GBC$):</strong><br>
+                Garis BG membelah bidang sisi kanan BCGF. Sudut antara diagonal bidang BG dan rusuk alas BC selalu bernilai $45^\circ$ karena membagi sudut persegi tepat di tengah.`;
+            
+            } else if (angleType === 'sudut_diag_ruang') {
+                const btns = document.querySelectorAll('.angle-menu-btn');
+                btns[2].className = "angle-menu-btn w-full p-2.5 rounded-xl border border-blue-100 bg-blue-50/50 hover:bg-blue-50 text-left text-xs font-semibold text-blue-700 transition flex items-center justify-between";
+
+                // Visualizing Diagonal Ruang AG and Alas ABCD (Proyeksi AC)
+                const materialLine = new THREE.LineBasicMaterial({ color: 0x6366f1, linewidth: 5 });
+                
+                // Diagonal Ruang AG
+                const pointsAG = [new THREE.Vector3(-1, -1, 1), new THREE.Vector3(1, 1, -1)];
+                const geoAG = new THREE.BufferGeometry().setFromPoints(pointsAG);
+                const lineAG = new THREE.Line(geoAG, materialLine);
+
+                // Proyeksi AC (Diagonal Bidang Alas)
+                const pointsAC = [new THREE.Vector3(-1, -1, 1), new THREE.Vector3(1, -1, -1)];
+                const geoAC = new THREE.BufferGeometry().setFromPoints(pointsAC);
+                const lineAC = new THREE.Line(geoAC, materialLine);
+
+                cubeGroup.add(lineAG);
+                cubeGroup.add(lineAC);
+                activeLines.push(lineAG, lineAC);
+
+                // Highlight vertex A, C, G
+                const vA = window.vertexMeshes.find(v => v.name === 'A');
+                const vC = window.vertexMeshes.find(v => v.name === 'C');
+                const vG = window.vertexMeshes.find(v => v.name === 'G');
+                if (vA) vA.mesh.material.color.setHex(0x6366f1);
+                if (vC) vC.mesh.material.color.setHex(0x6366f1);
+                if (vG) vG.mesh.material.color.setHex(0x6366f1);
+
+                explanationBox.innerHTML = `<strong>Sudut Diagonal Ruang & Bidang Alas ($\angle GAC$):</strong><br>
+                Sudut terbentuk antara garis AG dengan diagonal bidang AC. Dapat dicari dengan rumus $\\tan(\\theta) = CG / AC = 1 / \\sqrt{2}$, sehingga diperoleh sudut sekitar $35.26^\circ$.`;
+            }
+        }
+    </script>
+</body>
+</html>
